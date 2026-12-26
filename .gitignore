@@ -1,0 +1,30 @@
+# Secrets & environment files (NEVER commit API keys!)
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+
+# Local databases & caches
+.twiggy_pids.json
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Frontend build & deps
+frontend/node_modules/
+frontend/dist/
+node_modules/
+dist/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
