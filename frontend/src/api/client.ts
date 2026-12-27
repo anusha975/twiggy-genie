@@ -99,6 +99,12 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  getSafetyLog: (token: string, limit = 20) =>
+    request<{ events: import('../types').SafetyAuditEvent[]; count: number }>(
+      `/api/users/safety-log?limit=${limit}`,
+      token,
+    ),
+
   addAddress: (
     token: string,
     payload: { label: string; line1: string; city: string; lat?: number; lng?: number; is_default?: boolean },

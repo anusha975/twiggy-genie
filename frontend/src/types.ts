@@ -194,3 +194,39 @@ export interface ChatMessage {
   tool_calls?: ToolTraceItem[]
   created_at?: string
 }
+
+export type SafetyCheckStatus = 'PASSED' | 'BLOCKED' | 'PENDING' | 'NOT CHECKED'
+
+export interface SafetyValidationItem {
+  id:
+    | 'diet'
+    | 'allergen'
+    | 'budget'
+    | 'availability'
+    | 'cart_total'
+    | 'confirmation'
+    | 'prompt_injection'
+  label: string
+  status: SafetyCheckStatus
+  explanation: string
+  ruleCode?: string
+  source?: string
+  correctionHint?: string
+}
+
+export interface SafetyFailureRecord {
+  code: string
+  action: string
+  message: string
+  details?: Record<string, unknown>
+  timestamp: string
+}
+
+export interface SafetyAuditEvent {
+  id: string
+  action: string
+  outcome: 'ALLOWED' | 'BLOCKED'
+  rule_code: string
+  detail: Record<string, unknown>
+  created_at: string
+}

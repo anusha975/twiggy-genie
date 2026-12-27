@@ -9,7 +9,7 @@ interface CartPanelProps {
 }
 
 export function CartPanel({ onOrderPlaced }: CartPanelProps) {
-  const { token, cart, setCartDirect, notify } = useApp()
+  const { token, cart, setCartDirect, notify, recordValidationFailure, refreshSafetyLog } = useApp()
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<OrderPreview | null>(null)
   const [hvApproved, setHvApproved] = useState(false)
@@ -22,6 +22,14 @@ export function CartPanel({ onOrderPlaced }: CartPanelProps) {
       const updated = await api.updateCartItem(token, dishId, qty)
       setCartDirect(updated)
     } catch (err) {
+      if (err instanceof ApiError && err.code) {
+        recordValidationFailure({
+          code: err.code,
+          action: 'update_cart_item',
+          message: err.message,
+          details: err.details,
+        })
+      }
       notify('error', err instanceof ApiError ? err.message : 'Could not update cart item.')
     } finally {
       setBusy(false)
@@ -47,7 +55,16 @@ export function CartPanel({ onOrderPlaced }: CartPanelProps) {
     try {
       const p = await api.previewOrder(token)
       setPreview(p)
+      refreshSafetyLog()
     } catch (err) {
+      if (err instanceof ApiError && err.code) {
+        recordValidationFailure({
+          code: err.code,
+          action: 'preview_order',
+          message: err.message,
+          details: err.details,
+        })
+      }
       notify('error', err instanceof ApiError ? err.message : 'Could not preview order.')
     } finally {
       setBusy(false)
@@ -69,6 +86,15 @@ export function CartPanel({ onOrderPlaced }: CartPanelProps) {
       notify('success', `Order ${order.order_id} placed!`)
       onOrderPlaced?.(order.order_id)
     } catch (err) {
+      if (err instanceof ApiError && err.code) {
+        recordValidationFailure({
+          code: err.code,
+          action: 'place_order',
+          message: err.message,
+          details: err.details,
+        })
+        refreshSafetyLog()
+      }
       setModalError(err instanceof ApiError ? err.message : 'Order confirmation failed.')
     } finally {
       setBusy(false)

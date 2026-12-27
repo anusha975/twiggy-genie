@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.auth import serialize_user
 from app.auth.deps import get_current_user
 from app.database import get_db
 from app.guardrails.rules import normalize_allergens
+from app.models.audit import GuardrailAuditLog
 from app.models.user import Address, User
 from app.schemas.auth import AddressCreateRequest, AddressResponse, ProfileUpdateRequest, UserResponse
 from app.services.users import default_coords_for_city
@@ -105,3 +106,33 @@ def delete_address(
     db.delete(addr)
     db.commit()
     return {"deleted": True, "id": address_id}
+
+
+@router.get("/safety-log")
+def get_safety_log(
+    limit: int = Query(default=20, ge=1, le=50),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Return the authenticated user's own recent guardrail audit events (read-only)."""
+    rows = (
+        db.query(GuardrailAuditLog)
+        .filter(GuardrailAuditLog.user_id == current_user.id)
+        .order_by(GuardrailAuditLog.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return {
+        "events": [
+            {
+                "id": r.id,
+                "action": r.action,
+                "outcome": r.outcome,
+                "rule_code": r.rule_code,
+                "detail": dict(r.detail_json or {}),
+                "created_at": r.created_at.isoformat() if r.created_at else "",
+            }
+            for r in rows
+        ],
+        "count": len(rows),
+    }

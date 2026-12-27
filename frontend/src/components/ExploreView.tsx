@@ -6,7 +6,7 @@ import { ALL_CITIES, ALL_CUISINES, type Dish, type Restaurant } from '../types'
 import { CartPanel } from './CartPanel'
 
 export function ExploreView({ onOrderPlaced }: { onOrderPlaced: (orderId: string) => void }) {
-  const { token, user, setCartDirect, notify } = useApp()
+  const { token, user, setCartDirect, notify, recordValidationFailure } = useApp()
   const [city, setCity] = useState(user?.default_city || 'Bengaluru')
   const [cuisine, setCuisine] = useState('')
   const [query, setQuery] = useState('')
@@ -77,10 +77,26 @@ export function ExploreView({ onOrderPlaced }: { onOrderPlaced: (orderId: string
             setCartDirect(updated)
             notify('success', `Switched cart to ${dish.restaurant_name} and added ${dish.name}.`)
           } catch (inner) {
+            if (inner instanceof ApiError && inner.code) {
+              recordValidationFailure({
+                code: inner.code,
+                action: 'add_to_cart',
+                message: inner.message,
+                details: inner.details,
+              })
+            }
             notify('error', inner instanceof ApiError ? inner.message : 'Could not add dish.')
           }
         }
       } else {
+        if (err instanceof ApiError && err.code) {
+          recordValidationFailure({
+            code: err.code,
+            action: 'add_to_cart',
+            message: err.message,
+            details: err.details,
+          })
+        }
         notify('error', err instanceof ApiError ? err.message : 'Blocked by guardrail.')
       }
     } finally {

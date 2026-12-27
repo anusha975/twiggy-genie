@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CheckCircle2, ChevronDown, ChevronRight, ShieldAlert, Terminal } from 'lucide-react'
 import type { ToolTraceItem } from '../types'
+import { getFailureGuidance } from '../utils/safetyLog'
 
 export function ToolTracePanel({ traces }: { traces: ToolTraceItem[] }) {
   const [openIdx, setOpenIdx] = useState<number | null>(null)
@@ -117,6 +118,12 @@ export function ToolTracePanel({ traces }: { traces: ToolTraceItem[] }) {
                         >
                           {JSON.stringify(t.result, null, 2)}
                         </pre>
+                      </div>
+                    )}
+                    {!t.ok && t.code && (
+                      <div className="font-sans text-[10px] bg-red-950/80 border border-red-700/60 text-red-100 rounded-lg p-2 leading-snug">
+                        <strong>{getFailureGuidance(t.code).validationLabel}:</strong>{' '}
+                        {getFailureGuidance(t.code).correctionHint} Cart was not modified.
                       </div>
                     )}
                   </div>

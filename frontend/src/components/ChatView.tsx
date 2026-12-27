@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Bot, Plus, RefreshCw, Send, Sparkles, Trash2, User as UserIcon, X } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import { useApp } from '../context/AppContext'
 import type { ChatMessage, ChatSessionSummary, ToolTraceItem } from '../types'
+import { deriveSafetyChecks } from '../utils/safetyLog'
 import { formatChatError, isSafeToRetryMessage } from '../utils/sse'
 import { CartPanel } from './CartPanel'
 import { SafeMarkdown } from './SafeMarkdown'
+import { SafetyValidationPanel } from './SafetyValidationPanel'
 import { ToolTracePanel } from './ToolTracePanel'
 
 interface UiChatMessage extends ChatMessage {
@@ -42,7 +44,19 @@ const QUICK_PROMPTS = [
 ]
 
 export function ChatView({ onOrderPlaced }: { onOrderPlaced: (orderId: string) => void }) {
-  const { token, user, llmInfo, setCartDirect, notify } = useApp()
+  const {
+    token,
+    user,
+    cart,
+    llmInfo,
+    safetyEvents,
+    lastFailure,
+    clearValidationFailure,
+    refreshSafetyLog,
+    recordValidationFailure,
+    setCartDirect,
+    notify,
+  } = useApp()
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([])
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [messages, setMessages] = useState<UiChatMessage[]>([])
@@ -139,6 +153,18 @@ export function ChatView({ onOrderPlaced }: { onOrderPlaced: (orderId: string) =
           },
           onToolResult: (item) => {
             setTraces((prev) => [...prev, item])
+            if (!item.ok && item.code) {
+              const errMsg =
+                typeof item.result?.message === 'string' && item.result.message.trim()
+                  ? item.result.message
+                  : `Operation blocked by ${item.code}.`
+              recordValidationFailure({
+                code: item.code,
+                action: item.tool,
+                message: errMsg,
+                details: item.result?.details as Record<string, unknown> | undefined,
+              })
+            }
           },
           onToken: (chunk) => {
             setMessages((prev) => {
@@ -203,6 +229,7 @@ export function ChatView({ onOrderPlaced }: { onOrderPlaced: (orderId: string) =
               latency_ms: done.latency_ms,
               estimated_cost_usd: done.estimated_cost_usd,
             })
+            refreshSafetyLog()
           },
         },
       )
@@ -236,6 +263,16 @@ export function ChatView({ onOrderPlaced }: { onOrderPlaced: (orderId: string) =
   }
 
   const sessionToDelete = sessions.find((s) => s.id === confirmDeleteId)
+  const safetyItems = useMemo(
+    () =>
+      deriveSafetyChecks({
+        traces,
+        cart,
+        lastFailure,
+        auditEvents: safetyEvents,
+      }),
+    [traces, cart, lastFailure, safetyEvents],
+  )
 
   return (
     <>
@@ -432,9 +469,18 @@ export function ChatView({ onOrderPlaced }: { onOrderPlaced: (orderId: string) =
           </div>
         </div>
 
-        {/* Middle: MCP Tool Trace */}
-        <div className="lg:col-span-3 min-h-[260px]">
-          <ToolTracePanel traces={traces} />
+        {/* Middle: MCP Tool Trace + Real Backend Safety & Validation Log */}
+        <div className="lg:col-span-3 flex flex-col gap-3 min-h-[320px] overflow-hidden">
+          <div className="flex-1 min-h-[160px] overflow-hidden">
+            <ToolTracePanel traces={traces} />
+          </div>
+          <div className="shrink-0">
+            <SafetyValidationPanel
+              items={safetyItems}
+              lastFailure={lastFailure}
+              onDismissFailure={clearValidationFailure}
+            />
+          </div>
         </div>
 
         {/* Right: Live Cart */}

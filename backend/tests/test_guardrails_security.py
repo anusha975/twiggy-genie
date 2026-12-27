@@ -281,3 +281,29 @@ def test_request_scoped_nl_budget_blocks_intent_1_without_mutating_profile(db_se
         assert exc2.value.details["budget_source"] == "profile"
     finally:
         request_budget_override.reset(tok2)
+
+
+def test_safety_log_endpoint_is_user_isolated(db_session: Session) -> None:
+    """GET /api/users/safety-log requires JWT and returns only the authenticated user's own events."""
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+
+    u1, t1 = create_eval_user_and_token(db_session, diet="veg", allergens=["peanut"], city="Bengaluru", budget=500)
+    u2, t2 = create_eval_user_and_token(db_session, diet="nonveg", allergens=[], city="Mumbai", budget=1000)
+
+    # Trigger a real persisted audit event (PREVIEW_CREATED) for user 1 only
+    add_item_to_cart(db_session, u1, dish_id="D0001", quantity=1)
+    preview_order(db_session, u1)
+
+    with TestClient(create_app()) as client:
+        assert client.get("/api/users/safety-log").status_code == 401
+
+        r1 = client.get("/api/users/safety-log", headers={"Authorization": f"Bearer {t1}"})
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["count"] >= 1
+        assert any(e["rule_code"] == "PREVIEW_CREATED" for e in d1["events"])
+
+        r2 = client.get("/api/users/safety-log", headers={"Authorization": f"Bearer {t2}"})
+        assert r2.status_code == 200
+        assert r2.json()["count"] == 0
