@@ -10,7 +10,7 @@ import { useApp } from './context/AppContext'
 type Tab = 'chat' | 'explore' | 'orders' | 'profile'
 
 export default function App() {
-  const { user, loading, logout, toast, clearToast, cart } = useApp()
+  const { user, loading, logout, toast, clearToast, cart, llmInfo } = useApp()
   const [tab, setTab] = useState<Tab>('chat')
 
   if (loading) {
@@ -42,6 +42,27 @@ export default function App() {
               <UtensilsCrossed className="w-4 h-4" />
             </div>
             <span className="font-bold text-slate-900 tracking-tight">Twiggy Genie</span>
+            {llmInfo && (
+              <span
+                title={
+                  llmInfo.is_real_llm
+                    ? `Active live LLM provider: ${llmInfo.provider}`
+                    : 'Running deterministic mock planner (no real LLM API key active)'
+                }
+                className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                  llmInfo.is_real_llm
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-300'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    llmInfo.is_real_llm ? 'bg-emerald-500' : 'bg-amber-500'
+                  }`}
+                />
+                {llmInfo.is_real_llm ? `Live LLM: ${llmInfo.provider}` : 'Mock Mode'}
+              </span>
+            )}
           </div>
 
           <nav className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">

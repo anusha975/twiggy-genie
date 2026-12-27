@@ -14,6 +14,24 @@ interface UiChatMessage extends ChatMessage {
   retryPrompt?: string
 }
 
+const SAFE_DEMO_SCENARIOS: Array<{ label: string; desc: string; prompt: string }> = [
+  {
+    label: 'Recommendations',
+    desc: 'Profile & budget match (read-only)',
+    prompt: 'Recommend 3 dishes matching my profile and budget. Do not add anything to my cart.',
+  },
+  {
+    label: 'Dietary filtering',
+    desc: 'Safe veg & allergen check (read-only)',
+    prompt: 'Find vegetarian dishes matching my diet and allergens. Do not add anything to my cart.',
+  },
+  {
+    label: 'Budget restriction',
+    desc: 'All-in ₹250 cap incl. fee & tax (read-only)',
+    prompt: 'Show me 3 dishes under ₹250 including delivery and tax. Do not add anything to my cart.',
+  },
+]
+
 const QUICK_PROMPTS = [
   'order something spicy under 450 that arrives in 30 minutes',
   'something nice',
@@ -294,7 +312,25 @@ export function ChatView({ onOrderPlaced }: { onOrderPlaced: (orderId: string) =
                     {user?.budget_inr ? `, and cap at ₹${user.budget_inr}` : ''}.
                   </p>
                 </div>
-                <div className="flex flex-wrap justify-center gap-2">
+                <div className="max-w-lg mx-auto pt-1 space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Safe Demo Scenarios · Cart &amp; Orders Unchanged
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left">
+                    {SAFE_DEMO_SCENARIOS.map((s) => (
+                      <button
+                        key={s.label}
+                        type="button"
+                        onClick={() => sendMessage(s.prompt)}
+                        className="p-2.5 rounded-xl bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-200 transition"
+                      >
+                        <div className="text-xs font-semibold text-emerald-900">{s.label}</div>
+                        <div className="text-[10px] text-emerald-700 mt-0.5">{s.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-wrap justify-center gap-2 pt-1">
                   {QUICK_PROMPTS.map((q) => (
                     <button
                       key={q}

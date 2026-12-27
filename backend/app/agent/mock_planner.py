@@ -435,23 +435,37 @@ async def run_mock_agent_turn(
                 _, _, tot = compute_totals(d["price"])
                 if effective_max_price is not None and tot > effective_max_price:
                     continue
+                reasons: list[str] = [
+                    "jain-friendly veg" if d.get("jain_friendly") else f"{d.get('veg_type', 'veg')} compatible ({user.diet} profile)"
+                ]
+                if user.allergens:
+                    reasons.append(f"free of {', '.join(user.allergens)}")
+                else:
+                    reasons.append("no allergen conflicts")
+                if effective_max_price is not None:
+                    reasons.append(f"all-in ₹{tot} ≤ ₹{effective_max_price}")
+                if d.get("eta_minutes") is not None:
+                    reasons.append(f"open · ETA {d['eta_minutes']} min")
+                if min_spice is not None and d.get("spice_level") is not None:
+                    reasons.append(f"spice {d['spice_level']}/5")
                 picked.append(
                     f"- **{d['name']}** (`{d['id']}`) from **{r['name']}** (`{r['id']}`) — "
-                    f"₹{d['price']} (all-in ~₹{tot} with delivery & tax, ETA {d['eta_minutes']} min)"
+                    f"₹{d['price']} (all-in ₹{tot} incl. delivery & 5% tax)\n"
+                    f"  Why it matches: {' · '.join(reasons)}"
                 )
                 if len(picked) >= 3:
                     break
         if not picked:
             return (
-                f"I searched open restaurants in **{user.default_city}** (without touching your cart) "
+                f"I searched open restaurants in **{user.default_city}** (without touching your cart or placing any order) "
                 f"and found **0** safe dishes matching your `{user.diet}` profile"
                 f"{f', excluded allergens (`{chr(44).join(user.allergens)}`)' if user.allergens else ''}"
                 f"{f', and all-in budget ≤ ₹{effective_max_price}' if effective_max_price else ''}. "
                 "Would you like to widen your price limit or adjust filters?"
             )
         return (
-            f"Here are {len(picked)} safe options in **{user.default_city}** "
-            f"(I did **not** add anything to your cart):\n"
+            f"Here are {len(picked)} safe recommendations in **{user.default_city}** "
+            f"(read-only — I did **not** add anything to your cart or place any order):\n"
             + "\n".join(picked)
             + "\nLet me know if you'd like to inspect any restaurant menu or add an item."
         )

@@ -270,3 +270,25 @@ def test_agent_browse_only_do_not_add_to_my_cart(client: TestClient) -> None:
     assert "search_restaurants" in tool_names
     assert "did **not** add" in res["reply"].lower() or "without touching your cart" in res["reply"].lower()
     assert client.get("/api/cart", headers=h).json()["item_count"] == 1
+
+
+def test_agent_three_safe_demo_scenarios_never_mutate_cart_or_orders(client: TestClient) -> None:
+    """All 3 Round 2 Safe Demo Scenarios must be read-only (zero cart or order mutations)."""
+    h = _eval_headers(client, diet="veg", allergens=["peanut"], city="Bengaluru", budget=500)
+    orders_before = client.get("/api/orders", headers=h).json()["count"]
+
+    prompts = [
+        "Recommend 3 dishes matching my profile and budget. Do not add anything to my cart.",
+        "Find vegetarian dishes matching my diet and allergens. Do not add anything to my cart.",
+        "Show me 3 dishes under ₹250 including delivery and tax. Do not add anything to my cart.",
+    ]
+    for prompt in prompts:
+        res = _chat(client, h, prompt)
+        tool_names = [t["tool"] for t in res["tool_trace"]]
+        assert "add_to_cart" not in tool_names
+        assert "preview_order" not in tool_names
+        assert "place_order" not in tool_names
+        assert "cancel_order" not in tool_names
+        assert "why it matches:" in res["reply"].lower() or "found **0**" in res["reply"].lower()
+        assert client.get("/api/cart", headers=h).json()["item_count"] == 0
+        assert client.get("/api/orders", headers=h).json()["count"] == orders_before
